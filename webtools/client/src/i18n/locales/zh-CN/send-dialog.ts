@@ -50,6 +50,11 @@ export default {
     empty: "还没有任何文本片段。点右上角「新建」写一条——只存一句话，不派任务。",
     ownGroup: "这个 Agent 的",
     sharedGroup: "通用 · 所有 Agent 可用",
+    editTitle: "修改这条常用话",
+    deleteTitle: "删除这条常用话",
+    deleteConfirm: "删除常用话「{{name}}」？删除后不再出现在列表里。",
+    deleteFailed: "删除失败",
+    deleteSharedHint: "\n\n这条属于 {{owner}}，删掉后所有用它的地方都没有了。",
   },
 
   voice: {

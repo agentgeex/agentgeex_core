@@ -49,6 +49,11 @@ export default {
     empty: "No text snippets yet. Click “New” at the top right to write one — it only stores a line, never dispatches a task.",
     ownGroup: "This agent's",
     sharedGroup: "Shared · available to all agents",
+    editTitle: "Edit this canned line",
+    deleteTitle: "Delete this canned line",
+    deleteConfirm: "Delete the canned line “{{name}}”? It will no longer appear in the list.",
+    deleteFailed: "Delete failed",
+    deleteSharedHint: "\n\nThis line belongs to {{owner}}; removing it takes it away from everyone using it.",
   },
 
   voice: {

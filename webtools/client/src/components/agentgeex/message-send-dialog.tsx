@@ -39,7 +39,7 @@ import * as React from "react";
 import {
   Send, Loader2, AlertTriangle, Info, Lock, MessageSquare, ListChecks, Zap, Layers,
   Check, X, Sparkles, RefreshCw, ExternalLink, Maximize2, Minimize2, History, Star, ClipboardList,
-  Plus, CheckCircle2,
+  Plus, CheckCircle2, Pencil, Trash2,
 } from "lucide-react";
 /* [2026-11-14 Feng] Create a common phrase inline — shares the same form with the management page */
 import { QuickCmdForm } from "@/components/agentgeex/quick-cmd-form-dialog";
@@ -65,7 +65,7 @@ import {
 } from "@/components/agentgeex/quick-cmd-dialog";
 import {
   listAgents, listAgentOptions, listSelectableAgents, agentOptionText, isAgentSelectable, isAgentTemplate,
-  listTasks, listSkills, sessionsOf, fetchQuickCommands,
+  listTasks, listSkills, sessionsOf, fetchQuickCommands, removeQuickCommand,
   listProjects, projectName, sortByQuickProject, projectNameWithPin,
   runQuickCommand, agentsApi, sessionRuntimeApi,
   isQuickEntry, addQuickEntry, removeQuickEntry, refreshQuickEntries,
@@ -855,6 +855,8 @@ function TextToolsBar({
   onOpenChange,
   onPick,
   onAddPhrase,
+  onEditPhrase,
+  onDeletePhrase,
   onVoice,
   onVoicePhase,
 }: {
@@ -870,39 +872,92 @@ function TextToolsBar({
   /** A common phrase selected → the caller decides "which input's cursor to insert at" */
   onPick: (c: QuickCmd) => void;
   onAddPhrase: () => void;
+  /* [2026-11-29 Feng] A phrase can be adjusted and dropped right here — going to the "quick command" page
+     for a one-word tweak was the complaint. Edit/delete show only on the caller's **own** group: the shared
+     group is somebody else's mouth, we are not allowed to rewrite it. */
+  onEditPhrase: (c: QuickCmd) => void;
+  onDeletePhrase: (c: QuickCmd) => void;
   onVoice: (text: string) => void;
   /** Recording stage report (decides whether sending is possible). At `recording` the body is not final; at `transcribing` the text has not landed yet. */
   onVoicePhase: (phase: VoicePhase) => void;
 }) {
   const { t } = useTranslation();
   const tid = (name: string) => (scope === "main" ? `uib-${name}` : `zoom-${name}`);
+  /* [2026-11-29 Feng] A row is no longer one big <button>: edit/delete must live inside it, and a <button>
+     cannot nest another <button> (the browser would swallow the inner click). Outer div carries the hover
+     background, the left button still means "insert at the cursor", the two icons are siblings.
+     ★ The icons are always visible, not hover-revealed: on touch and on keyboard there is no hover, and
+       "can I edit this" should be answerable at a glance.
+     ★ testid prefix matters: the row/edit/delete use `prow` / `pedit` / `pdel`, NOT `phrase-...`.
+       Existing acceptance scripts count and click `[data-testid^="uib-phrase-"]` expecting exactly one node
+       per row; three extra matches per row would silently break them (count doubled/tripled, .first() may hit
+       the wrapper). The insertable item keeps its original `phrase-<id>`. */
   const renderItem = (c: QuickCmd, shared = false) => (
-    <button
+    <div
       key={c.cmdId}
-      type="button"
-      className="flex w-full flex-col gap-0.5 rounded px-2 py-1.5 text-left hover:bg-muted"
-      onClick={() => {
-        onPick(c);
-        onOpenChange(false);
-      }}
-      data-testid={`${tid("phrase")}-${c.cmdId}`}
+      className="group flex items-stretch gap-0.5 rounded hover:bg-muted"
+      data-testid={`${tid("prow")}-${c.cmdId}`}
       data-shared={shared ? "1" : "0"}
     >
-      <span className="flex items-center gap-1.5 text-xs font-medium">
-        {c.title || c.cmdId}
-        <span className="rounded bg-muted px-1 text-[10px] font-normal text-muted-foreground">
-          {t("sendDialog.phrases.chars", { n: (c.composedInstruction || "").length })}
-        </span>
-        {shared && c.ownerAgent && (
-          <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground/80">
-            {c.ownerAgent}
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-1.5 text-left"
+        onClick={() => {
+          onPick(c);
+          onOpenChange(false);
+        }}
+        data-testid={`${tid("phrase")}-${c.cmdId}`}
+        data-shared={shared ? "1" : "0"}
+      >
+        <span className="flex items-center gap-1.5 text-xs font-medium">
+          {c.title || c.cmdId}
+          <span className="rounded bg-muted px-1 text-[10px] font-normal text-muted-foreground">
+            {t("sendDialog.phrases.chars", { n: (c.composedInstruction || "").length })}
           </span>
-        )}
-      </span>
-      <span className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
-        {c.composedInstruction}
-      </span>
-    </button>
+          {shared && c.ownerAgent && (
+            <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground/80">
+              {c.ownerAgent}
+            </span>
+          )}
+        </span>
+        <span className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+          {c.composedInstruction}
+        </span>
+      </button>
+      {/* [2026-11-29 08:52 Feng: "刚才还有，现在又看不到了"] Two things were wrong with the first cut:
+          (a) I limited edit/delete to the caller's own group, but **every phrase in this deployment hangs off
+              agentgeex_agent / super_pm_*** — from any sender's point of view they are all "shared", so the
+              operator saw zero icons and concluded the feature had vanished;
+          (b) the BFF's update/archive have no ownership check at all (measured: update_command / archive_command
+              only look up cmd_id). The restriction was mine, invented, and it protected nothing.
+          This console belongs to the person who maintains these phrases; ownerAgent is "which agent's mouth it
+          is attached to", not a permission boundary. So both groups get the icons.
+          ★ Consequence to keep in mind: deleting a shared line removes it for everyone. Hence the confirm text
+            names the owner when it is not yours. */}
+      <div className="flex shrink-0 items-center gap-0.5 pr-1">
+          <button
+            type="button"
+            /* Measured 2026-11-29: opening the edit dialog moves focus out of the popover, so Radix closes the
+               list on its own. That is fine — save returns you to the message body, which is where you were
+               writing. Do not "keep it open": the popover would then sit behind the modal after closing. */
+            className="rounded p-1 text-muted-foreground/60 hover:bg-background hover:text-foreground"
+            title={t("sendDialog.phrases.editTitle")}
+            data-testid={`${tid("pedit")}-${c.cmdId}`}
+            onClick={() => onEditPhrase(c)}
+          >
+            <Pencil className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            className="rounded p-1 text-muted-foreground/60 hover:bg-background hover:text-destructive"
+            title={t("sendDialog.phrases.deleteTitle")}
+            data-testid={`${tid("pdel")}-${c.cmdId}`}
+            onClick={() => onDeletePhrase(c)}
+          >
+            <Trash2 className="h-3 w-3" />
+          </button>
+        </div>
+    </div>
   );
 
   return (
@@ -1438,6 +1493,9 @@ export function MessageSendDialog({
   const [phrasesLoading, setPhrasesLoading] = React.useState(false);
   /** [2026-11-14 Feng] Create in place: no closing the window, no page jump, just pop the same form */
   const [phraseFormOpen, setPhraseFormOpen] = React.useState(false);
+  /* [2026-11-29 Feng] null = create, non-null = editing that row through the same form.
+     One dialog serves both: a separate "edit" form would drift away from the create form's validation. */
+  const [phraseEditing, setPhraseEditing] = React.useState<QuickCmd | null>(null);
   /* [2026-11-17 10:07 Feng] "Once the content grows, this small box has to scroll up and down, hard to read... add a
      button at the top-right of the input box, click it to open a larger window and carry the content over".
      ★ Why "a second view of the same state" instead of "copy the content over and take it back":
@@ -1483,6 +1541,24 @@ export function MessageSendDialog({
     () => phrases.filter((c) => (c.ownerAgent || "") !== senderAgent),
     [phrases, senderAgent],
   );
+
+  /* [2026-11-29 Feng] "Some are temporary — saved, then not needed" → delete must be one click, with a confirm
+     because a phrase that took five minutes to word is not worth losing to a stray tap.
+     ★ window.confirm, same as the quick-command page: one convention for the same act, not two. */
+  const deletePhrase = React.useCallback(async (c: QuickCmd) => {
+    /* Deleting a line that belongs to another agent removes it for everyone who uses that agent —
+       say whose it is before removing it, otherwise the confirm reads like it is yours. */
+    const mine = (c.ownerAgent || "") === senderAgent;
+    const hint = mine ? "" : t("sendDialog.phrases.deleteSharedHint", { owner: c.ownerAgent || "—" });
+    if (!window.confirm(t("sendDialog.phrases.deleteConfirm", { name: c.title || c.cmdId }) + hint)) return;
+    try {
+      await removeQuickCommand(c.cmdId);
+      await loadPhrases();
+    } catch (e) {
+      const x = e as { message?: string };
+      window.alert(x.message || t("sendDialog.phrases.deleteFailed"));
+    }
+  }, [t, loadPhrases, senderAgent]);
 
   /** A phrase: click to insert at the cursor (**does not send**).
    *  shared=true marks the author — the shared section is all written by others, without a mark you do not know
@@ -3883,7 +3959,9 @@ function writeLastState(s: UibLastState) {
                     open={phraseOpen}
                     onOpenChange={setPhraseOpen}
                     onPick={(c) => insertAtCaret(c.composedInstruction || "")}
-                    onAddPhrase={() => setPhraseFormOpen(true)}
+                    onAddPhrase={() => { setPhraseEditing(null); setPhraseFormOpen(true); }}
+                    onEditPhrase={(c) => { setPhraseEditing(c); setPhraseFormOpen(true); }}
+                    onDeletePhrase={(c) => void deletePhrase(c)}
                     onVoice={insertAtCaret}
                     onVoicePhase={(p) => setVoicePhase((prev) => ({ ...prev, main: p }))}
                   />
@@ -4045,7 +4123,9 @@ function writeLastState(s: UibLastState) {
               open={zoomPhraseOpen}
               onOpenChange={setZoomPhraseOpen}
               onPick={(c) => insertAtCaretZoom(c.composedInstruction || "")}
-              onAddPhrase={() => setPhraseFormOpen(true)}
+              onAddPhrase={() => { setPhraseEditing(null); setPhraseFormOpen(true); }}
+              onEditPhrase={(c) => { setPhraseEditing(c); setPhraseFormOpen(true); }}
+              onDeletePhrase={(c) => void deletePhrase(c)}
               onVoice={insertAtCaretZoom}
               onVoicePhase={(p) => setVoicePhase((prev) => ({ ...prev, zoom: p }))}
             />
@@ -4066,17 +4146,25 @@ function writeLastState(s: UibLastState) {
           shares the same form as the management page; prefilled with "text snippet + current sender". */}
       <QuickCmdForm
         open={phraseFormOpen}
-        initial={null}
+        initial={phraseEditing}
         defaults={{
           sendMode: "text",
           ownerAgent: senderAgent,
           isPublic: 0,
           category: "other",
         }}
-        onOpenChange={setPhraseFormOpen}
+        onOpenChange={(o) => {
+          setPhraseFormOpen(o);
+          if (!o) setPhraseEditing(null);
+        }}
         onSaved={(saved) => {
-          const body = saved?.composedInstruction || "";
-          if (body) insertAtCaret(body);
+          /* ★ Insert only on create. On edit the body was already in the input (or intentionally not) — pasting
+             the freshly saved text at the caret again would duplicate it, which is not what "fix a typo" means. */
+          if (!phraseEditing) {
+            const body = saved?.composedInstruction || "";
+            if (body) insertAtCaret(body);
+          }
+          setPhraseEditing(null);
           void loadPhrases();
         }}
       />
