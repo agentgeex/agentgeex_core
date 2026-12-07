@@ -215,7 +215,9 @@ export function QuickCmdForm({
   return (
     <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
       {/* [2026-11-14 23:30 Feng] "Make this box a bit longer" -- widen the form itself one step too (3xl->4xl) */}
-      <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto" data-testid="quick-cmd-form">
+      {/* [2026-12-07 Feng] "The edit box is too small, make it taller — the body is the core and I cannot read it."
+          Widened 4xl → 5xl and raised the ceiling 92vh → 94vh; the real gain comes from the body textarea below. */}
+      <DialogContent className="max-w-5xl max-h-[94vh] overflow-y-auto" data-testid="quick-cmd-form">
         <DialogHeader>
           <DialogTitle>{isEdit ? t("quickCmdForm.title.edit") : t("quickCmdForm.title.new")}</DialogTitle>
           <DialogDescription>
@@ -404,7 +406,9 @@ export function QuickCmdForm({
                   : t("quickCmdForm.field.templatePhTask")
               }
               data-testid="quick-cmd-template-input"
-              className="min-h-[80px] font-mono text-xs"
+              /* [2026-12-07 Feng] 80px was roughly four lines — you could not read the body you came here to edit.
+                 ~14 lines now, capped so the dialog still scrolls instead of running off the screen. */
+              className="min-h-[280px] max-h-[45vh] font-mono text-xs leading-relaxed"
             />
           </FormRow>
 

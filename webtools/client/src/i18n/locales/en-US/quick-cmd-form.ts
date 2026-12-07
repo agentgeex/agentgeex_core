@@ -32,13 +32,13 @@ export default {
   title: { edit: "Edit quick command", new: "New quick command" },
 
   desc: {
-    text: "A text snippet is a stored canned line. Clicking it only fills the input box — you decide whether to send, and no run record is created.",
+    text: "A text snippet is a stored canned command. Clicking it only fills the input box — you decide whether to send, and no run record is created.",
     task: "A command is a parameter form plus a command template; filling the parameters sends it in one click. {name} in the template is replaced by the parameter value.",
   },
 
   field: {
     type: "Type",
-    typeHint: "Picking the wrong type can send a canned line as a task",
+    typeHint: "Picking the wrong type can send a canned command as a task",
     title: "Title",
     titlePh: "e.g. Clone agent",
     cmdId: "Command ID",

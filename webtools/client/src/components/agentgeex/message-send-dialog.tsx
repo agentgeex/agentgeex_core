@@ -831,6 +831,81 @@ const MODE_META: Record<
   quickcmd: { labelKey: "sendDialog.mode.quickcmd.label", icon: Zap, hintKey: "sendDialog.mode.quickcmd.hint" },
 };
 
+/* ─────────────────── Selected skills badge (next to the enlarge button) ─────────────────── */
+/** [2026-12-07 Feng] "I picked a skill and then forgot I had picked it."
+ *
+ *  The skill picker lives in the left column; the body box is where you actually write, and nothing there told
+ *  you a skill was attached to this send. Put the count next to the enlarge button (his chosen spot) so the
+ *  answer is visible exactly where the question arises.
+ *
+ *  ★ Count + popover instead of listing every name inline: the input is ~300px wide and up to 8 skills may be
+ *    selected; a row of chips would either wrap into the textarea or get truncated to uselessness. The popover
+ *    shows the full names, descriptions and one-click removal — "which ones, and get rid of this one".
+ *  ★ Renders nothing at 0, so clearing all skills makes it disappear (his explicit requirement).
+ */
+function SelectedSkillsBadge({
+  scope = "main",
+  skills,
+  onRemove,
+}: {
+  scope?: "main" | "zoom";
+  skills: SkillRow[];
+  onRemove: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const tid = (name: string) => (scope === "main" ? `uib-${name}` : `zoom-${name}`);
+  if (skills.length === 0) return null;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          /* The full list also goes into `title`: a person who just wants to glance without clicking still
+             gets the names on hover. */
+          title={skills.map((s) => s.name).join("、")}
+          className="flex h-7 items-center gap-1 rounded px-1.5 text-[11px] font-medium text-primary hover:bg-primary/10"
+          data-testid={tid("skill-badge")}
+        >
+          <Sparkles className="h-3 w-3" />
+          {t("sendDialog.skills.badge", { n: skills.length })}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 p-0" data-testid={tid("skill-badge-pop")}>
+        <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+          <span className="text-xs font-medium">{t("sendDialog.skills.badgeTitle")}</span>
+          <span className="font-mono text-[10px] text-muted-foreground">{skills.length}/8</span>
+        </div>
+        <div className="max-h-[280px] overflow-y-auto p-1" data-testid={tid("skill-badge-scroll")}>
+          {skills.map((s) => (
+            <div
+              key={s.id}
+              className="flex items-start gap-1 rounded px-2 py-1.5 hover:bg-muted"
+              data-testid={`${tid("skill-badge-item")}-${s.id}`}
+            >
+              <div className="min-w-0 flex-1">
+                {/* Truncated in a 288px panel; the full name is still one hover away. */}
+                <p className="truncate text-xs font-medium" title={s.name}>{s.name}</p>
+                <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+                  {s.description || t("sendDialog.skills.noDesc")}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="rounded p-1 text-muted-foreground/60 hover:bg-background hover:text-destructive"
+                title={t("sendDialog.skills.remove", { name: s.name })}
+                data-testid={`${tid("skill-badge-remove")}-${s.id}`}
+                onClick={() => onRemove(s.id)}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /* ─────────────────── Body toolbar (common phrases / voice), shared by both places ─────────────────── */
 /** [2026-11-17 10:19 Feng]
  *  "After enlarging it, the quick buttons below must come along, including common phrases and voice, they must come...
@@ -1296,6 +1371,10 @@ export function MessageSendDialog({
   );
   const toggleSkill = React.useCallback((id: string) => {
     setSkillIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }, []);
+  /* Explicit "remove this one" from the badge popover — never adds, only drops (unlike toggle). */
+  const removeSkill = React.useCallback((id: string) => {
+    setSkillIds((prev) => prev.filter((x) => x !== id));
   }, []);
 
   /* ── Recording stage (each of the two TextToolsBar reports one) ──
@@ -3932,7 +4011,10 @@ function writeLastState(s: UibLastState) {
                     Why here: the bottom-right corner is already taken by "phrases" and "voice", both of which "fill text in";
                     expanding is "view/write the same content elsewhere", a container-level action, least in the way at a corner.
                     `pointer-events-auto`: the outer layer is a floating layer with pointer-events-none, the button must re-enable itself. */}
-                <div className="absolute right-1.5 top-1.5">
+                <div className="absolute right-1.5 top-1.5 flex items-center gap-1">
+                  {/* [2026-12-07 Feng] "did I attach a skill?" answered right where the writing happens —
+                      clearing every skill removes the badge entirely. */}
+                  <SelectedSkillsBadge scope="main" skills={selectedSkills} onRemove={removeSkill} />
                   <Button
                     type="button"
                     size="sm"
@@ -4075,12 +4157,16 @@ function writeLastState(s: UibLastState) {
                 mode: mode === "text" ? t("sendDialog.prompt.text") : t("sendDialog.prompt.task"),
               })}
             </DialogTitle>
-            <span
-              className="ml-auto shrink-0 font-mono text-[11px] text-muted-foreground"
-              data-testid="uib-text-zoom-count"
-            >
-              {t("sendDialog.zoom.count", { n: text.length, lines: text.split("\n").length })}
-            </span>
+            {/* The enlarge window is the same body, so the same "which skills" answer belongs here too. */}
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <SelectedSkillsBadge scope="zoom" skills={selectedSkills} onRemove={removeSkill} />
+              <span
+                className="shrink-0 font-mono text-[11px] text-muted-foreground"
+                data-testid="uib-text-zoom-count"
+              >
+                {t("sendDialog.zoom.count", { n: text.length, lines: text.split("\n").length })}
+              </span>
+            </div>
           </DialogHeader>
           {/* "Phrases / voice" moved down into the toolbar under the input (same component as the main box),
               so the body no longer needs bottom padding for floating buttons — it gains a full line of height. */}

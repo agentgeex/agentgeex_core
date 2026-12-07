@@ -39,6 +39,53 @@ export function MarkdownView({
     return () => observer.disconnect();
   }, []);
 
+  /* [2026-12-07 Feng bug: "the copy button in the history does nothing"]
+   *
+   *  Measured root cause, not guessed:
+   *    @uiw/react-markdown-preview renders each code block with a `.copied` div and binds a delegated click
+   *    handler that calls @uiw/copy-to-clipboard → `document.execCommand('copy')` on a temporary textarea.
+   *    With a Radix Dialog open (it sets `body{overflow:hidden}` as its scroll lock), execCommand **returns
+   *    true while the clipboard stays empty**:
+   *        normal page   → execCommand true, clipboard = text
+   *        dialog open   → execCommand true, clipboard = unchanged  ← silent lie
+   *    `navigator.clipboard.writeText` works in both. So "returns true" was never proof; the content is.
+   *
+   *  Fix: intercept the click before the library sees it (capture phase on our own root), copy with the modern
+   *  API, and keep execCommand only as a legacy fallback. `stopPropagation` additionally prevents the click
+   *  from bubbling to a wrapping "open the envelope" row — copying code should never open a dialog.
+   */
+  const onCopyCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    const hit = (e.target as HTMLElement | null)?.closest?.(".copied") as HTMLElement | null;
+    if (!hit) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const code = hit.dataset.code || "";
+    if (!code) return;
+    /* Same visual contract as the library: the copy glyph flips to a check for a moment. */
+    const flash = () => {
+      hit.classList.add("active");
+      window.setTimeout(() => hit.classList.remove("active"), 1500);
+    };
+    const legacy = () => {
+      const ta = document.createElement("textarea");
+      ta.value = code;
+      ta.setAttribute("readonly", "");
+      /* Outside the viewport but NOT `display:none` — a hidden element cannot be selected/copied. */
+      ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      ta.remove();
+      return ok;
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).then(flash).catch(() => { if (legacy()) flash(); });
+    } else if (legacy()) {
+      flash();
+    }
+  };
+
   return (
     <div
       className={cn(
@@ -47,6 +94,7 @@ export function MarkdownView({
         className,
       )}
       data-color-mode={dark ? "dark" : "light"}
+      onClickCapture={onCopyCapture}
       {...(compact ? { "data-md-compact": "" } : {})}
     >
       <MarkdownPreview
