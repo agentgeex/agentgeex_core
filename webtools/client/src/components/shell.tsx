@@ -178,7 +178,7 @@ function HeaderActions({ dark, toggle, onSend }: { dark: boolean; toggle: () => 
 
       {/* Repository */}
       <a
-        href="https://gitee.com/robertrfeng/agentgeex"
+        href="https://github.com/agentgeex/agentgeex_core"
         target="_blank"
         rel="noreferrer"
         data-testid="header-repo"

@@ -68,10 +68,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://gitee.com/robertrfeng/agentgeex.git"
+    "url": "git+https://github.com/agentgeex/agentgeex_core.git"
   },
-  "homepage": "https://gitee.com/robertrfeng/agentgeex#readme",
+  "homepage": "https://github.com/agentgeex/agentgeex_core#readme",
   "bugs": {
-    "url": "https://gitee.com/robertrfeng/agentgeex/issues"
+    "url": "https://github.com/agentgeex/agentgeex_core/issues"
   }
 }
