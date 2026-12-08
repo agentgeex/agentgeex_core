@@ -26,37 +26,28 @@ import { Switch } from "@/components/ui/switch";
 import { InputNumber } from "@/components/ui/input-number";
 import { DatePicker } from "@/components/ui/date-picker";
 import { OnlineDot } from "@/components/ui/online-dot";
+import { AgentPickerField } from "@/components/agentgeex/agent-picker-dialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  listAgentOptions, agentOptionText, agentStateLabel, listProjects, listHosts, listTasks,
+  listAgentOptions, listProjects, listHosts, listTasks,
   sortByQuickProject, projectNameWithPin,
   type QuickCmd, type QuickCmdParam,
 } from "@/providers/agentgeex";
 
 /* ------------------------- source → dropdown candidates ------------------------- */
 /** Enumerable in-system value sources → [{value (submitted ID), label (readable name)}].
- * Contract: label shows the readable name (agent/host/project/task name); value submits the corresponding ID.
+ * Contract: label shows the readable name (host/project/task name); value submits the corresponding ID.
  * Empty source or unknown source → returns null (the caller falls back to free input).
  *
- * @param hostFilter when source="agent" and a host is selected, return only agents with a matching host_id
- *                   (Feng 2026-10-14: owning host → agent cascading filter).
+ * ★ 2026-12-08: the `agent` source no longer flows through here — it opens AgentPickerDialog instead
+ *   (a plain dropdown cannot cope with the fleet size; see agent-picker-dialog.tsx).
  */
 function optionsForSource(
   source: string,
-  hostFilter?: string,
 ): { value: string; label: string; online?: boolean; state?: string }[] | null {
   switch (source) {
-    case "agent":
-      /* [2026-11-04 Feng] Text carries a [host_id] prefix; ordering follows listSelectableAgents'
-         host ordering (**no re-sort by id**, otherwise host grouping gets shuffled). */
-      /* [2026-11-07 Feng] Listed in full (including offline / template) — the parameters must be able to pick the
-          agent used for 'looking up history'. Whether it can dispatch is decided by the backend; the dropdown
-          does not pre-filter. Status is annotated as a suffix by agentOptionText. */
-      return listAgentOptions()
-        .filter((a) => !hostFilter || a.host_id === hostFilter)
-        .map((a) => ({ value: a.id, label: agentOptionText(a), state: agentStateLabel(a) }));
     case "host":
       /* [2026-11-07 Feng] Mark online in the host dropdown: green dot if present, none if not.
           The parameter dropdowns are on the same chain, so it is the same visual convention as the list page filter. */
@@ -181,7 +172,25 @@ export function ParamField({ param, value, onChange, disabled, allValues }: Para
   //   Overrides fields 'declared as text but with an in-system value source' (the core of this round's request).
   //   If a host is already picked → agent candidates are filtered by host_id (cascade).
   const selectedHost = allValues?.host_id == null ? "" : String(allValues.host_id);
-  const srcOptions = optionsForSource(source, source === "agent" ? selectedHost : undefined);
+
+  /* [2026-12-08 Feng] An agent parameter opens the picker window, not a dropdown:
+     "there are too many ... make a popup window and choose inside it".
+     The owning-host cascade (2026-10-14) is preserved: when the host parameter is already answered,
+     only agents on that host are offered. */
+  if (source === "agent") {
+    const candidates = listAgentOptions().filter((a) => !selectedHost || a.host_id === selectedHost);
+    return (
+      <AgentPickerField
+        name={param.name}
+        agents={candidates}
+        value={value === null || value === undefined ? "" : String(value)}
+        onChange={(v: string) => onChange(v)}
+        disabled={disabled}
+      />
+    );
+  }
+
+  const srcOptions = optionsForSource(source);
   if (srcOptions) {
     return (
       <Select
