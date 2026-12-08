@@ -22,12 +22,16 @@
  *   next generation).
  */
 
-/** Project logo manifest: project_id -> file */
+/** Project logo manifest: project_id → file */
 export const BRAND_PROJECT_LOGOS: Record<string, string> = {
   "proj_03ced907489c": "/brand/projects/proj_03ced907489c.png",
   "proj_21dfd8e41fc6": "/brand/projects/proj_21dfd8e41fc6.png",
+  "proj_2b3cc059dc40": "/brand/projects/proj_2b3cc059dc40.png",
   "proj_2b579797e08a": "/brand/projects/proj_2b579797e08a.png",
+  "proj_36fac16a4ad4": "/brand/projects/proj_36fac16a4ad4.png",
+  "proj_4365c9944e22": "/brand/projects/proj_4365c9944e22.png",
   "proj_535b0d4f4293": "/brand/projects/proj_535b0d4f4293.png",
+  "proj_6480fd6ca704": "/brand/projects/proj_6480fd6ca704.png",
   "proj_67b7ef4e55fe": "/brand/projects/proj_67b7ef4e55fe.png",
   "proj_7b57372c5cdd": "/brand/projects/proj_7b57372c5cdd.png",
   "proj_8a7d4c0e4d05": "/brand/projects/proj_8a7d4c0e4d05.png",
@@ -37,10 +41,15 @@ export const BRAND_PROJECT_LOGOS: Record<string, string> = {
   "proj_b9792c0863cd": "/brand/projects/proj_b9792c0863cd.png",
   "proj_c3362382203b": "/brand/projects/proj_c3362382203b.png",
   "proj_db47457ce25d": "/brand/projects/proj_db47457ce25d.png",
+  "proj_dsh_lab": "/brand/projects/proj_dsh_lab.png",
+  "proj_esim_site": "/brand/projects/proj_esim_site.png",
+  "proj_f32754ce0246": "/brand/projects/proj_f32754ce0246.png",
+  "proj_jobpath": "/brand/projects/proj_jobpath.png",
+  "proj_shardkit": "/brand/projects/proj_shardkit.png",
   "system_project": "/brand/projects/system_project.png",
 };
 
-/** Task logo manifest: task_labs -> file (de-duplicated by labs) */
+/** Task logo manifest: task_labs → file (de-duplicated by labs) */
 export const BRAND_TASK_LOGOS: Record<string, string> = {
   "agent_clone": "/brand/tasks/agent_clone.png",
   "agent_configure": "/brand/tasks/agent_configure.png",
@@ -67,7 +76,6 @@ export const BRAND_TASK_LOGOS: Record<string, string> = {
   "project_audit": "/brand/tasks/project_audit.png",
   "project_configure": "/brand/tasks/project_configure.png",
   "project_create": "/brand/tasks/project_create.png",
-  "reflex_dev": "/brand/tasks/reflex_dev.png",
   "resource_notes_backfill": "/brand/tasks/resource_notes_backfill.png",
   "sem_lead": "/brand/tasks/sem_lead.png",
   "seo_lead": "/brand/tasks/seo_lead.png",

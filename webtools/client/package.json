@@ -21,7 +21,8 @@
     "i18n:check": "node scripts/i18n-check.mjs",
     "i18n:overflow": "node scripts/i18n-overflow.mjs",
     "preview": "vite preview --host --port 4190",
-    "brand-logos": "node scripts/gen-brand-logos.mjs"
+    "brand-logos": "node scripts/gen-brand-logos.mjs",
+    "brand-avatars": "node scripts/gen-brand-avatars.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -68,10 +69,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/agentgeex/agentgeex_core.git"
+    "url": "git+https://gitee.com/robertrfeng/agentgeex.git"
   },
-  "homepage": "https://github.com/agentgeex/agentgeex_core#readme",
+  "homepage": "https://gitee.com/robertrfeng/agentgeex#readme",
   "bugs": {
-    "url": "https://github.com/agentgeex/agentgeex_core/issues"
+    "url": "https://gitee.com/robertrfeng/agentgeex/issues"
   }
 }
