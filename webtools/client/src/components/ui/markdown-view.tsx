@@ -6,7 +6,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import MarkdownPreview from "@uiw/react-markdown-preview";
+import MarkdownPreview, { type MarkdownPreviewProps } from "@uiw/react-markdown-preview";
 import { cn } from "@/lib/utils";
 
 export function MarkdownView({
@@ -86,6 +86,27 @@ export function MarkdownView({
     }
   };
 
+  /* [2026-12-18 Feng] "把所有的链接改成跳新页面" — a link the model wrote in the history used to navigate the
+   * current tab, so the console itself was replaced by the target page.
+   *
+   * Done in rehypeRewrite rather than a click handler: the attribute is what the browser acts on, so
+   * middle-click / ctrl-click / "copy link" all stay consistent, and it also covers links in every other
+   * MarkdownView (skills, notices). rehypeRewrite runs last in the pipeline (after rehype-raw), so it sees
+   * every <a> that actually gets rendered.
+   *
+   * Pure in-page anchors (`#...`, e.g. footnotes) are left alone — a new tab for those would be nonsense.
+   */
+  const rewriteLinks: MarkdownPreviewProps["rehypeRewrite"] = (node) => {
+    if (node.type !== "element" || node.tagName !== "a") return;
+    const props = node.properties;
+    const href = props.href == null ? "" : String(props.href);
+    if (!href || href.startsWith("#")) return;
+    props.target = "_blank";
+    /* noopener: the opened page must not get a handle on our window (tab-nabbing).
+       hast types `rel` as a space-separated **list**. */
+    props.rel = ["noopener", "noreferrer"];
+  };
+
   return (
     <div
       className={cn(
@@ -101,6 +122,7 @@ export function MarkdownView({
         source={source || t("miscShell.markdownView.empty")}
         style={{ background: "transparent", padding: bare ? "0" : "12px 14px" }}
         wrapperElement={{ "data-color-mode": dark ? "dark" : "light" }}
+        rehypeRewrite={rewriteLinks}
       />
     </div>
   );
